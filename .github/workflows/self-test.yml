@@ -12,7 +12,7 @@ jobs:
     name: Run the action on this pull request
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: ./
         with:
           bench: sh examples/bench.sh
