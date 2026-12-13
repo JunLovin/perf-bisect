@@ -1,0 +1,30 @@
+name: Bug report
+description: perf-bisect or its action did something wrong
+labels: [bug]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: What you ran, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: The results table or the error message. For the action, a link to the workflow run helps too.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of `perf-bisect --version`, or the action ref you use.
+      placeholder: v0.1.0
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Platform
+      placeholder: ubuntu-latest, macOS 15, ...
