@@ -1,0 +1,11 @@
+[package]
+name = "perf-bisect"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.87"
+description = "Flag statistically significant performance regressions between two source trees"
+repository = "https://github.com/JunLovin/perf-bisect"
+license = "MIT"
+readme = "README.md"
+keywords = ["benchmark", "performance", "regression", "statistics", "ci"]
+categories = ["command-line-utilities", "development-tools"]
