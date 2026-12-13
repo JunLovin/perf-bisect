@@ -1,0 +1,20 @@
+name: Self-test
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  action:
+    name: Run the action on this pull request
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./
+        with:
+          bench: sh examples/bench.sh
+          runs: 20
+          threshold: 20

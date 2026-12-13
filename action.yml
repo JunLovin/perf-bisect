@@ -1,0 +1,96 @@
+name: perf-bisect
+description: Comment on pull requests that make your benchmarks significantly slower.
+branding:
+  icon: activity
+  color: orange
+
+inputs:
+  bench:
+    description: Benchmark commands, one per line. Each runs in both the base and the PR tree.
+    required: true
+  build:
+    description: Build command, run in both trees before measuring.
+    default: ''
+  runs:
+    description: Measured runs per tree and command.
+    default: '30'
+  threshold:
+    description: Smallest change worth flagging, in percent.
+    default: '5'
+
+outputs:
+  regression:
+    description: "'true' if any benchmark regressed."
+    value: ${{ steps.compare.outputs.regression }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install perf-bisect
+      shell: bash
+      run: cargo install --locked --quiet --path "$GITHUB_ACTION_PATH" --root "$RUNNER_TEMP/perf-bisect"
+
+    - name: Check out the base commit
+      shell: bash
+      env:
+        BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      run: |
+        if [ -z "$BASE_SHA" ]; then
+          echo "::error::perf-bisect only runs on pull_request events"
+          exit 2
+        fi
+        git fetch --no-tags --depth=1 origin "$BASE_SHA"
+        git worktree add --detach "$RUNNER_TEMP/base" "$BASE_SHA"
+
+    - name: Build both trees
+      if: inputs.build != ''
+      shell: bash
+      env:
+        BUILD: ${{ inputs.build }}
+      run: |
+        (cd "$RUNNER_TEMP/base" && sh -c "$BUILD")
+        sh -c "$BUILD"
+
+    - name: Compare
+      id: compare
+      shell: bash
+      env:
+        BENCH: ${{ inputs.bench }}
+        RUNS: ${{ inputs.runs }}
+        THRESHOLD: ${{ inputs.threshold }}
+      run: |
+        benches=()
+        while IFS= read -r line; do
+          if [ -n "${line//[[:space:]]/}" ]; then benches+=("$line"); fi
+        done <<< "$BENCH"
+        status=0
+        "$RUNNER_TEMP/perf-bisect/bin/perf-bisect" \
+          --base "$RUNNER_TEMP/base" --head . --runs "$RUNS" --threshold "$THRESHOLD" \
+          "${benches[@]}" > "$RUNNER_TEMP/perf-bisect.md" || status=$?
+        [ "$status" -le 1 ] || exit "$status"
+        cat "$RUNNER_TEMP/perf-bisect.md" >> "$GITHUB_STEP_SUMMARY"
+        echo "regression=$([ "$status" -eq 1 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+    - name: Comment on the pull request
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PR: ${{ github.event.pull_request.number }}
+      run: |
+        marker='<!-- perf-bisect -->'
+        body="$(printf '%s\n' "$marker"; cat "$RUNNER_TEMP/perf-bisect.md")"
+        comments="repos/$GITHUB_REPOSITORY/issues/$PR/comments"
+        id=$(gh api "$comments" --paginate --jq ".[] | select(.body | startswith(\"$marker\")) | .id" | head -n1) &&
+        if [ -n "$id" ]; then
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" > /dev/null
+        else
+          gh api "$comments" -f body="$body" > /dev/null
+        fi ||
+        echo "::warning::Could not comment on the pull request (pull requests from forks get a read-only token). The results are in the job summary."
+
+    - name: Fail on regression
+      if: steps.compare.outputs.regression == 'true'
+      shell: bash
+      run: |
+        echo "::error::perf-bisect found a significant performance regression"
+        exit 1
