@@ -108,6 +108,10 @@ cargo fmt --check
 
 perf-bisect has no dependencies. Every pull request to this repository also runs the action on itself against `examples/bench.sh`. See [CONTRIBUTING.md](CONTRIBUTING.md) for more.
 
+## How it was built
+
+I built perf-bisect with [Claude Code](https://claude.com/claude-code). The simulated comparisons in [How it decides](#how-it-decides) are how I check its verdicts.
+
 ## License
 
 [MIT](LICENSE)
